@@ -108,3 +108,82 @@ def test_bind_arguments_var_kwargs():
         return x, rest
 
     assert bind_arguments(f, {"x": "1.5", "y": "z"}) == {"x": 1.5, "y": "z"}
+
+
+# --- request vetting (protection against web pages in the presenter's browser) ---
+def raw(base, method, path, headers, body=b""):
+    """Send a request with exact headers (urllib would add its own Host)."""
+    import http.client
+    from urllib.parse import urlparse
+
+    u = urlparse(base)
+    conn = http.client.HTTPConnection(u.hostname, u.port)
+    conn.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
+    for k, v in headers.items():
+        conn.putheader(k, v)
+    conn.putheader("Content-Length", str(len(body)))
+    conn.endheaders(body)
+    resp = conn.getresponse()
+    data = resp.read()
+    conn.close()
+    return resp.status, data
+
+
+def host_of(base):
+    return base.removeprefix("http://")
+
+
+def test_same_origin_browser_request_allowed(server):
+    base, _ = server
+    for name in ("127.0.0.1", "localhost"):
+        port = host_of(base).split(":")[1]
+        h = f"{name}:{port}"
+        status, data = raw(base, "POST", "/pyslides/call/add",
+                           {"Host": h, "Origin": f"http://{h}", "Content-Type": "application/json"},
+                           b'{"args": {"a": 1}}')
+        assert status == 200 and b"<b>2</b>" in data
+
+
+def test_text_plain_post_rejected(server):
+    """A cross-site 'simple' request (no preflight) must not run an action."""
+    base, _ = server
+    status, _ = raw(base, "POST", "/pyslides/call/remember",
+                    {"Host": host_of(base), "Content-Type": "text/plain"}, b'{"points": [[1, 2]]}')
+    assert status == 415
+    assert "n" not in state
+
+
+def test_foreign_origin_rejected(server):
+    base, _ = server
+    status, _ = raw(base, "POST", "/pyslides/call/remember",
+                    {"Host": host_of(base), "Origin": "https://evil.example",
+                     "Content-Type": "application/json"}, b'{"points": [[1, 2]]}')
+    assert status == 403
+    assert "n" not in state
+
+
+@pytest.mark.parametrize("path", ["/deck.html", "/handlers.py", "/pyslides/ping"])
+def test_dns_rebinding_host_rejected(server, path):
+    base, _ = server
+    port = host_of(base).split(":")[1]
+    status, data = raw(base, "GET", path, {"Host": f"evil.example:{port}"})
+    assert status == 403 and b"deck" not in data and b"action" not in data
+
+
+def test_rebinding_post_rejected(server):
+    base, _ = server
+    port = host_of(base).split(":")[1]
+    h = f"evil.example:{port}"
+    status, _ = raw(base, "POST", "/pyslides/call/remember",
+                    {"Host": h, "Origin": f"http://{h}", "Content-Type": "application/json"},
+                    b'{"points": [[1, 2]]}')
+    assert status == 403
+    assert "n" not in state
+
+
+def test_preflight_not_approved(server):
+    base, _ = server
+    status, _ = raw(base, "OPTIONS", "/pyslides/call/add",
+                    {"Host": host_of(base), "Origin": "https://evil.example",
+                     "Access-Control-Request-Method": "POST"})
+    assert status >= 400

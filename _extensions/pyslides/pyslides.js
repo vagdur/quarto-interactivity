@@ -21,7 +21,7 @@
     "max", "step", "value", "options", "lang", "dir", "title",
   ]);
 
-  let base = "";
+  const base = ""; // always same origin: the server refuses cross-origin calls
   let connected = false;
   let deck = null;
 
@@ -245,7 +245,11 @@
       const outs = targets(button);
       const args = { ...inputValues(button), ...extraArgs(button) };
       if (attr(button, "reset") !== null) {
-        await fetch(base + "/pyslides/reset", { method: "POST", body: "{}" }).catch(() => {});
+        await fetch(base + "/pyslides/reset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        }).catch(() => {});
         document.querySelectorAll(".py-figure").forEach(resetFigure);
       }
       if (action) {
@@ -482,7 +486,6 @@
   async function init(revealDeck) {
     deck = revealDeck;
     const cfg = (deck.getConfig && deck.getConfig().pyslides) || {};
-    base = (cfg.server || "").replace(/\/$/, "");
     showIndicator = cfg.indicator !== false && cfg.indicator !== "false";
 
     const root = deck.getRevealElement ? deck.getRevealElement() : document;

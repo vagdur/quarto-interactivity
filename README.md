@@ -166,7 +166,6 @@ that per element, set a CSS variable:
 ```yaml
 pyslides:
   indicator: false   # hide the connection dot (top-left; click it to reconnect)
-  server: ""         # base URL if the API runs on another origin
 ```
 
 ### JavaScript
@@ -191,10 +190,35 @@ uv run pytest
 `_quarto.yml` at the repo root makes the repo a Quarto project, so that
 `example/` can find `_extensions/` at the root.
 
+## Security
+
+The server is meant for presenting from your own machine.
+
+- **Local only.** It listens on `127.0.0.1` by default, so other machines
+  can't reach it. Passing `--host 0.0.0.0` or another address exposes it to
+  your network. Don't do that on shared Wi-Fi.
+- **Your code runs.** `handlers.py` is ordinary Python running with your user
+  rights. Only serve handlers you trust. Requests can only call `@action`
+  functions; they can't run arbitrary code.
+- **Other web pages are refused.** Any site open in your browser can send
+  requests to `127.0.0.1`. To stop them from calling actions or reading files,
+  the server rejects:
+  - requests whose `Host` isn't `127.0.0.1`, `localhost` or `[::1]` on the
+    server's port (this blocks DNS rebinding);
+  - API calls whose `Origin` is a different site;
+  - API calls whose `Content-Type` isn't `application/json`. Browsers must
+    then ask permission first, which the server never gives.
+
+  The deck must therefore be opened from the pyslides server itself. Hosting
+  the deck elsewhere and calling the server cross-origin is not supported.
+- **Escape user input.** Returned strings are inserted as HTML. If a handler
+  echoes text typed into an input, escape it with `html.escape`.
+- **Everything in the folder is served.** The server serves the whole folder
+  that holds the rendered HTML, including `handlers.py` and data files. That
+  is only visible locally, but don't keep secrets there.
+
 ## Notes
 
-- The server listens on 127.0.0.1 only and runs whatever is in `handlers.py`.
-  It is meant for presenting from your own machine.
 - Actions run one at a time, because matplotlib isn't thread-safe. Keep
   slow work in `on-complete` handlers rather than in live redraws.
 - It works alongside Jupyter-widget cells, because the plugin only touches

@@ -11,7 +11,5 @@ contributes:
         - pyslides.css
       config:
         pyslides:
-          # Base URL of the pyslides server. Empty = same origin (`pyslides serve`).
-          server: ""
-          # Show the small connection dot in the bottom-left corner.
+          # Show the small connection dot in the top-left corner.
           indicator: true

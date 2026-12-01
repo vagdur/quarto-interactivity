@@ -67,8 +67,38 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path.startswith(API_PREFIX):
             super().log_message(format, *args)
 
+    # -- request vetting ---------------------------------------------------
+    # Any web page open in the presenter's browser can send requests to
+    # 127.0.0.1. These checks stop such pages from calling actions or, via
+    # DNS rebinding, reading the deck folder and action results.
+    def _host_ok(self) -> bool:
+        allowed = self.allowed_hosts(self.server.server_address[1])
+        if allowed is None:  # bound to a wildcard address: can't enumerate names
+            return True
+        return (self.headers.get("Host") or "").lower() in allowed
+
+    def _origin_ok(self) -> bool:
+        origin = self.headers.get("Origin")
+        if origin is None:  # non-browser clients (curl, tests) send none
+            return True
+        allowed = self.allowed_hosts(self.server.server_address[1])
+        if allowed is None:
+            return origin.lower() == f"http://{(self.headers.get('Host') or '').lower()}"
+        return origin.lower() in {f"http://{h}" for h in allowed}
+
+    def _reject(self, status: int, message: str) -> None:
+        self.log_message("rejected %s %s: %s", self.command, self.path, message)
+        self._send_json(status, {"error": message})
+
     # -- routes ----------------------------------------------------------
+    def do_HEAD(self) -> None:
+        if not self._host_ok():
+            return self._reject(HTTPStatus.FORBIDDEN, "Unexpected Host header")
+        super().do_HEAD()
+
     def do_GET(self) -> None:
+        if not self._host_ok():
+            return self._reject(HTTPStatus.FORBIDDEN, "Unexpected Host header")
         if self.path == API_PREFIX + "ping":
             try:
                 actions = self.registry.actions()
@@ -79,6 +109,15 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self) -> None:
+        if not self._host_ok():
+            return self._reject(HTTPStatus.FORBIDDEN, "Unexpected Host header")
+        if not self._origin_ok():
+            return self._reject(HTTPStatus.FORBIDDEN, "Cross-origin request refused")
+        # Requiring JSON forces browsers to send a CORS preflight for
+        # cross-site requests, which this server never approves.
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype != "application/json":
+            return self._reject(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Content-Type must be application/json")
         if not self.path.startswith(API_PREFIX):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
             return
@@ -100,6 +139,24 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown endpoint {self.path}"})
 
 
+LOOPBACK_NAMES = ("127.0.0.1", "localhost", "[::1]")
+WILDCARD_HOSTS = ("", "0.0.0.0", "::")
+
+
+def _allowed_hosts_for(bind_host: str):
+    """Return a function port -> set of acceptable Host headers (None = any)."""
+    if bind_host in WILDCARD_HOSTS:
+        return lambda port: None
+    names = set(LOOPBACK_NAMES)
+    names.add(f"[{bind_host}]" if ":" in bind_host else bind_host)
+    return lambda port: {f"{n.lower()}:{port}" for n in names}
+
+
 def make_server(root: str | Path, registry: Registry, host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
-    handler_cls = type("BoundHandler", (Handler,), {"registry": registry})
+    allowed = _allowed_hosts_for(host)
+    handler_cls = type(
+        "BoundHandler",
+        (Handler,),
+        {"registry": registry, "allowed_hosts": staticmethod(allowed)},
+    )
     return ThreadingHTTPServer((host, port), partial(handler_cls, directory=str(root)))
