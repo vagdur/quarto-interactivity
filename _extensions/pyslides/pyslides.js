@@ -22,6 +22,13 @@
   ]);
 
   const base = ""; // always same origin: the server refuses cross-origin calls
+
+  // Reveal's speaker view loads the deck twice more in iframes (current and
+  // upcoming slide) with ?receiver in the URL. Those copies must never call
+  // Python: they would run the next slide's actions early, and every action
+  // several times against the same shared state.
+  const PREVIEW = new URLSearchParams(window.location.search).has("receiver");
+  const PREVIEW_TEXT = "Python output appears in the main presentation window.";
   let connected = false;
   let deck = null;
 
@@ -80,6 +87,7 @@
 
   // ------------------------------------------------------------- network
   async function call(action, payload) {
+    if (PREVIEW) return { kind: "none" };
     const resp = await fetch(base + "/pyslides/call/" + encodeURIComponent(action), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -143,6 +151,7 @@
 
   /** Run an action and render into el, ignoring responses that arrive out of order. */
   async function runInto(el, action, payload) {
+    if (PREVIEW) return;
     if (!connected) {
       renderError(el, { error: "Python server not connected - start the deck with `pyslides serve`." });
       return;
@@ -241,6 +250,7 @@
     stopReveal(button);
 
     button.addEventListener("click", async () => {
+      if (PREVIEW) return;
       const action = attr(button, "action");
       const outs = targets(button);
       const args = { ...inputValues(button), ...extraArgs(button) };
@@ -361,7 +371,7 @@
   async function refreshFigure(el) {
     const st = el._py;
     const action = attr(el, "action");
-    if (!action) return;
+    if (!action || PREVIEW) return;
     if (!connected) {
       st.message.innerHTML = "";
       renderError(st.message, { error: "Python server not connected - start the deck with `pyslides serve`." });
@@ -404,7 +414,7 @@
 
   async function onFigureClick(el, e) {
     const st = el._py;
-    if (!st.meta || st.points.length >= maxClicks(el)) return;
+    if (PREVIEW || !st.meta || st.points.length >= maxClicks(el)) return;
     if (["symlog", "logit", "function"].includes(st.meta.xscale) || ["symlog", "logit", "function"].includes(st.meta.yscale)) {
       console.warn("[pyslides] only linear and log axes are supported for clicks");
     }
@@ -437,7 +447,7 @@
 
   // ----------------------------------------------------------- lifecycle
   function onSlideShown(slide) {
-    if (!slide) return;
+    if (!slide || PREVIEW) return;
     slide.querySelectorAll(".py-figure").forEach((el) => {
       if (el._py && !el._py.rendered && !el._py.requested) {
         el._py.requested = connected; // retry after a reconnect if we were offline
@@ -495,6 +505,17 @@
     root.querySelectorAll(".py-input").forEach(setupInput);
     root.querySelectorAll(".py-button").forEach(setupButton);
     root.querySelectorAll(".py-figure").forEach(setupFigure);
+
+    if (PREVIEW) {
+      root.querySelectorAll(".py-output, .py-figure-message").forEach((el) => {
+        el.innerHTML = "";
+        const note = document.createElement("p");
+        note.className = "py-preview-note";
+        note.textContent = PREVIEW_TEXT;
+        el.appendChild(note);
+      });
+      return; // no ping, no indicator, no actions
+    }
 
     deck.on("slidechanged", (e) => onSlideShown(e.currentSlide));
     await reconnect(); // runs the current slide's actions if the deck is already ready

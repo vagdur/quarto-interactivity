@@ -55,7 +55,11 @@ the deck still renders and controls show "Python server not connected".
    detected.
 
 `handlers.py` is reloaded automatically when you save it. Re-render (re-run
-the command) only when the `.qmd` changes.
+the command) only when the `.qmd` changes. For the actual talk, add
+`--no-reload` so the handlers are loaded once and later edits are ignored.
+
+Speaker view (`S`) works as usual. Its slide previews never call Python, so
+the next slide's actions don't run early. They show a short placeholder instead.
 
 ## Writing handlers
 
@@ -194,12 +198,16 @@ uv run pytest
 
 The server is meant for presenting from your own machine.
 
-- **Local only.** It listens on `127.0.0.1` by default, so other machines
-  can't reach it. Passing `--host 0.0.0.0` or another address exposes it to
-  your network. Don't do that on shared Wi-Fi.
+- **Local only.** It listens on `127.0.0.1`, so other machines can't reach
+  it. A non-local `--host` (such as `0.0.0.0`) is refused unless you also
+  pass `--allow-remote`. The server then requires a random access token,
+  which is included in the URL it prints. Anyone with that link can run your
+  actions, so share it only with people you trust, and avoid shared Wi-Fi.
 - **Your code runs.** `handlers.py` is ordinary Python running with your user
   rights. Only serve handlers you trust. Requests can only call `@action`
-  functions; they can't run arbitrary code.
+  functions; they can't run arbitrary code. If the deck folder is shared
+  (OneDrive, a network drive), anyone who can edit `handlers.py` can run code
+  on your machine. Present with `--no-reload` so edits made mid-talk are ignored.
 - **Other web pages are refused.** Any site open in your browser can send
   requests to `127.0.0.1`. To stop them from calling actions or reading files,
   the server rejects:
@@ -211,11 +219,25 @@ The server is meant for presenting from your own machine.
 
   The deck must therefore be opened from the pyslides server itself. Hosting
   the deck elsewhere and calling the server cross-origin is not supported.
-- **Escape user input.** Returned strings are inserted as HTML. If a handler
-  echoes text typed into an input, escape it with `html.escape`.
-- **Everything in the folder is served.** The server serves the whole folder
-  that holds the rendered HTML, including `handlers.py` and data files. That
-  is only visible locally, but don't keep secrets there.
+- **No embedding by other sites.** Responses forbid framing by other origins
+  (`frame-ancestors 'self'`), so a malicious page can't hide the deck under
+  its own content and trick you into clicking. Quarto's speaker view, which
+  frames the deck from the same origin, still works.
+- **Escape data you didn't write.** Returned strings are inserted as HTML.
+  Script injected there would run with the deck's own permissions and could
+  call every action. Escape anything from inputs, files or the web with
+  `html.escape`.
+- **What gets served.** The server serves the folder that holds the rendered
+  HTML, with these exceptions:
+  - there are no directory listings;
+  - hidden files and folders (`.git`, `.env`, ...) are never served;
+  - `.py` files and `__pycache__` are never served.
+
+  Other files there, such as data files, are readable by anything that can
+  reach the server, so don't keep secrets in that folder.
+- **Request limits.** Request bodies must be well-formed JSON of at most 10 MB.
+- **Pin what you install.** For a real talk, install a tagged release or
+  commit (`git+https://...@v0.1.0`), not whatever is on `main`.
 
 ## Notes
 

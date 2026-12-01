@@ -90,16 +90,25 @@ def bind_arguments(func: Callable[..., Any], payload: dict[str, Any]) -> dict[st
 
 
 class Registry:
-    """Loads a handlers file and re-imports it whenever it changes on disk."""
+    """Loads a handlers file and re-imports it whenever it changes on disk.
 
-    def __init__(self, handlers_path: str | os.PathLike | None):
+    With ``reload=False`` the file is loaded once and later edits are ignored,
+    so nobody can change the code that runs while you present.
+    """
+
+    def __init__(self, handlers_path: str | os.PathLike | None, reload: bool = True):
         self.path = Path(handlers_path).resolve() if handlers_path else None
+        self.reload = reload
         self._mtime: float | None = None
         self._lock = threading.Lock()
         self.load_error: str | None = None
 
     def _maybe_reload(self) -> None:
         if self.path is None:
+            return
+        if not self.reload and self._mtime is not None:  # loaded once; frozen
+            if self.load_error:
+                raise HandlerLoadError(self.load_error)
             return
         try:
             mtime = self.path.stat().st_mtime

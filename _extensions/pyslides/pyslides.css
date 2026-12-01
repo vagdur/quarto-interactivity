@@ -124,3 +124,10 @@
 .py-indicator[data-state="off"] { background: #c62828; }
 .py-indicator[data-state="error"] { background: #ef6c00; }
 .py-indicator:hover { opacity: 1; }
+
+/* Placeholder in speaker-view previews, which never call Python. */
+.reveal .py-preview-note {
+  font-size: 0.5em;
+  font-style: italic;
+  opacity: 0.6;
+}
