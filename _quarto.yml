@@ -1,0 +1,4 @@
+# Makes the repo a Quarto project so example/ finds _extensions/ at the root.
+project:
+  render:
+    - example/*.qmd

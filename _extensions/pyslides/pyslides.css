@@ -1,0 +1,126 @@
+/* pyslides — deliberately minimal; colours and fonts come from the reveal theme
+   through its --r-* CSS variables, so an organisation theme carries over. */
+
+.reveal .py-button {
+  font: inherit;
+  font-size: 0.8em;
+  color: var(--r-background-color, #fff);
+  background: var(--r-link-color, #2a76dd);
+  border: 0;
+  border-radius: 0.25em;
+  padding: 0.25em 0.8em;
+  margin: 0.1em 0.2em;
+  cursor: pointer;
+}
+.reveal .py-button:hover { filter: brightness(1.1); }
+.reveal .py-button:disabled { opacity: 0.6; cursor: progress; }
+
+.reveal .py-input label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 0.8em;
+  margin: 0.1em 0.5em 0.1em 0;
+}
+.reveal .py-input input,
+.reveal .py-input select {
+  font: inherit;
+  font-size: 0.9em;
+}
+.reveal .py-input input[type="range"] { accent-color: var(--r-link-color, #2a76dd); }
+.reveal .py-input input[type="number"] { width: 5em; }
+.reveal .py-input-value {
+  min-width: 2.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.reveal .py-busy { opacity: 0.6; transition: opacity 0.2s 0.15s; }
+
+/* Images produced by Python: no theme borders/shadows (they would break
+   click-to-data-coordinate mapping on figures). */
+.reveal img.py-image {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+  background: none;
+  /* Fit on a default 1050x700 slide below a title; override per element with
+     e.g. ::: {.py-figure style="--py-max-height: 600px"} */
+  max-width: 100%;
+  max-height: var(--py-max-height, 470px);
+  width: auto;
+  height: auto;
+}
+
+.reveal .py-figure-frame {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  cursor: crosshair;
+  user-select: none;
+}
+.reveal .py-figure.py-done .py-figure-frame { cursor: default; }
+.reveal .py-overlay { position: absolute; inset: 0; pointer-events: none; }
+.reveal .py-marker {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--r-link-color, #2a76dd);
+  border: 2px solid var(--r-background-color, #fff);
+  box-sizing: border-box;
+}
+.reveal .py-figure-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  font-size: 0.5em;
+  opacity: 0.8;
+}
+.reveal .py-figure-reset {
+  font: inherit;
+  background: none;
+  border: 1px solid currentColor;
+  color: inherit;
+  border-radius: 0.25em;
+  padding: 0 0.6em;
+  cursor: pointer;
+}
+
+.reveal .py-error {
+  font-size: 0.45em;
+  text-align: left;
+  color: #8a1c1c;
+  background: #fdecec;
+  border-left: 4px solid #c62828;
+  padding: 0.5em 0.8em;
+  margin: 0.3em 0;
+}
+.reveal .py-error pre {
+  font-size: 0.9em;
+  max-height: 12em;
+  overflow: auto;
+  white-space: pre-wrap;
+  box-shadow: none;
+  margin: 0.3em 0 0;
+}
+
+.py-indicator {
+  position: fixed; /* top-left: bottom corners hold Quarto's menu and slide number */
+  left: 8px;
+  top: 8px;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #9e9e9e;
+  opacity: 0.6;
+  z-index: 40;
+  cursor: pointer;
+}
+.py-indicator[data-state="on"] { background: #2e7d32; }
+.py-indicator[data-state="off"] { background: #c62828; }
+.py-indicator[data-state="error"] { background: #ef6c00; }
+.py-indicator:hover { opacity: 1; }

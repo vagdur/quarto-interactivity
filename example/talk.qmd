@@ -1,0 +1,61 @@
+---
+title: "pyslides demo"
+subtitle: "Python callbacks in a Quarto revealjs deck"
+format:
+  revealjs:
+    theme: [default, custom.scss]
+revealjs-plugins:
+  - pyslides
+---
+
+## Buttons and inputs
+
+[]{.py-input name="name" value="presenter" label="Name"}
+[]{.py-input name="excited" type="checkbox" value="true" label="Excited"}
+
+[Greet]{.py-button action="greet" target="hello"}
+
+::: {#hello .py-output}
+:::
+
+## A slider drives a matplotlib figure
+
+[]{.py-input name="freq" type="range" min=0.5 max=6 step=0.5 value=1 label="Frequency" target="wave"}
+[]{.py-input name="color" type="select" options="C0,C1,C2,C3" label="Colour" target="wave"}
+
+::: {#wave .py-output action="wave" on="enter"}
+:::
+
+## Click five points
+
+::: {#pick .py-figure action="empty_axes" clicks=5 on-complete="analyse"}
+:::
+
+## ...and the analysis lands here
+
+::: {#fit .py-output action="show_fit" on="enter"}
+:::
+
+## Live redraw on every click
+
+:::: {.columns}
+::: {.column width="65%"}
+::: {#live .py-figure action="live_mean" live="true" markers="false" on-click="summary_table" target="table"}
+:::
+:::
+::: {.column width="35%"}
+::: {#table .py-output style="font-size: 0.5em"}
+:::
+:::
+::::
+
+## Errors show up on the slide
+
+[Divide by zero]{.py-button action="broken" target="err"}
+
+::: {#err .py-output}
+:::
+
+## Reset
+
+[Reset all Python state]{.py-button reset="" action="show_fit" target="fit"}
