@@ -19,7 +19,7 @@ the deck still renders and controls show "Python server not connected".
 1. **Install the Quarto extension** in the deck's folder (or its project root):
 
    ```powershell
-   quarto add <github-owner>/quarto-interactivity
+   quarto add vagdur/quarto-interactivity
    ```
 
    You can also copy `_extensions/pyslides/` next to your `.qmd`.
@@ -37,7 +37,7 @@ the deck still renders and controls show "Python server not connected".
 3. **Install the Python package** into the environment that runs the deck:
 
    ```powershell
-   uv add git+https://github.com/<github-owner>/quarto-interactivity
+   uv add git+https://github.com/vagdur/quarto-interactivity
    ```
 
    Or use `pip install -e path\to\quarto-interactivity`.
